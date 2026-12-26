@@ -1,0 +1,20 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________________________ test_a_long_text_costs_no_time ________________________
+
+    def test_a_long_text_costs_no_time():
+        f, t = Slow(), time.monotonic()
+        f.type("a" * 150)
+>       assert f.keys == 150 and time.monotonic() - t < 1
+E       assert (150 == 150 and (735.319498187 - 734.100008901) < 1)
+E        +  where 150 = <test_mac_typing.Slow object at 0x10e18a5a0>.keys
+E        +  and   735.319498187 = <built-in function monotonic>()
+E        +    where <built-in function monotonic> = time.monotonic
+
+tests/test_mac_typing.py:116: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_mac_typing.py::test_a_long_text_costs_no_time - assert (150 == 150 and (735.319498187 - 734.100008901) < 1)
+ +  where 150 = <test_mac_typing.Slow object at 0x10e18a5a0>.keys
+ +  and   735.319498187 = <built-in function monotonic>()
+ +    where <built-in function monotonic> = time.monotonic
+1 failed, 31 deselected in 2.53s
