@@ -20,7 +20,7 @@ dependencies = ["numpy", "pillow", "comtypes>=1.4.8; sys_platform == 'win32'",
                 "certifi; sys_platform == 'darwin'"]     # Python from python.org has no certificates of its own there
 
 [project.optional-dependencies]
-voice = ["onnxruntime>=1.20", "sounddevice>=0.5; sys_platform == 'win32' or sys_platform == 'darwin'"]     # onnxruntime also reads text in pictures
+voice = ["onnxruntime>=1.20", "onnx>=1.16; sys_platform == 'darwin' and platform_machine == 'x86_64'", "sounddevice>=0.5; sys_platform == 'win32' or sys_platform == 'darwin'"]     # onnxruntime also reads text in pictures
 phone = ["segno>=1.6", "cryptography>=42"]
 claude = ["anthropic>=0.80"]     # only for Claude models (Anthropic's own SDK)
 live = ["google-genai>=3.0"]     # only for --model live (the screen as a live video, Gemini Live)

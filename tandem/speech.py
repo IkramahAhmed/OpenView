@@ -16,7 +16,9 @@ import hashlib
 import http.client
 import json
 import os
+import platform
 import re
+import sys
 import threading
 import time
 import urllib.error
@@ -175,6 +177,43 @@ class Heard:
         return max((w.sure for w in self.words if w.at >= self.end and w.text.lower().strip(" ,.!?;:-") == word), default=None)
 
 
+def unsigned(src: Path) -> Path:
+    """The same model with the weights of its 8-bit filters written as 0..255 instead of -128..127, and their zero moved along: every sum
+    stays the same. The last onnxruntime for Intel Macs (1.23) has no filter for the signed ones. Made once, beside the original."""
+    dst = src.with_name(src.name.replace(".int8.", ".uint8."))
+    if dst.is_file() and dst.stat().st_mtime >= src.stat().st_mtime:
+        return dst
+    import onnx
+    from onnx import numpy_helper as nh
+    model = onnx.load(str(src))
+    graph = model.graph
+    there = {t.name: t for t in graph.initializer}
+    for node in graph.node:
+        if node.op_type != "ConvInteger" or node.input[1] not in there:
+            continue
+        weights = nh.to_array(there[node.input[1]])
+        if weights.dtype != np.int8:
+            continue
+        at = list(node.input) + [""] * (4 - len(node.input))
+        zero = nh.to_array(there[at[3]]) if at[3] else np.array(0, np.int8)
+        for i, (name, x) in {1: (at[1] + "_unsigned", weights), 3: ((at[3] or at[1] + "_zero") + "_unsigned", zero)}.items():
+            if name not in there:
+                there[name] = nh.from_array((x.astype(np.int16) + 128).astype(np.uint8), name)
+                graph.initializer.append(there[name])
+            at[i] = name
+        node.input[:] = at
+    used = {i for node in graph.node for i in node.input}
+    for t in [t for t in graph.initializer if t.name not in used]:
+        graph.initializer.remove(t)
+    tmp = dst.with_name(f"{dst.name}.part-{os.getpid()}")
+    try:
+        onnx.save(model, str(tmp))
+        tmp.replace(dst)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return dst
+
+
 class Parakeet:
     """hear(sound) -> Heard. Nothing is kept between two calls: many threads may use one."""
 
@@ -190,7 +229,10 @@ class Parakeet:
             return o
         d = Path(where or folder(kind))
         self.kind = kind
-        self.encoder = ort.InferenceSession(str(d / "encoder-model.int8.onnx"), options(threads), providers=["CPUExecutionProvider"])
+        encoder = d / "encoder-model.int8.onnx"
+        if sys.platform == "darwin" and platform.machine() == "x86_64":
+            encoder = unsigned(encoder)
+        self.encoder = ort.InferenceSession(str(encoder), options(threads), providers=["CPUExecutionProvider"])
         self.decoder = ort.InferenceSession(str(d / "decoder_joint-model.int8.onnx"), options(1), providers=["CPUExecutionProvider"])
         self.words = [line.rsplit(" ", 1)[0] for line in (d / "vocab.txt").read_text(encoding="utf-8").splitlines()]
         self.blank = len(self.words) - 1

@@ -19,7 +19,9 @@ for a in "$@"; do
   esac
 done
 py=""
-for p in python3.14 python3.13 python3.12 python3; do
+# the last onnxruntime for Intel Macs (listening) is for Python 3.13 and older
+newest=python3.14; [ "$(uname -m)" = x86_64 ] && newest=""
+for p in $newest python3.13 python3.12 python3.14 python3; do
   if command -v "$p" >/dev/null && "$p" -c 'import sys; sys.exit(sys.version_info < (3, 12))' 2>/dev/null; then py=$p; break; fi
 done
 if [ -z "$py" ]; then
@@ -32,7 +34,7 @@ echo "==> Installing OpenView's packages into $(pwd)/.venv (about a minute)"
 if .venv/bin/python -m pip install -q --dry-run --no-deps --only-binary :all: "onnxruntime>=1.20" >/dev/null 2>&1; then
   .venv/bin/python -m pip install -q -e ".[voice,phone,claude,live]"
 else
-  echo "    There is no listening model for this Mac and this Python yet (Intel Macs, or a very new Python). OpenView works with typed tasks."
+  echo "    There is no listening model for this Mac and this Python yet (an Intel Mac needs Python 3.13 or 3.12 for it). OpenView works with typed tasks."
   .venv/bin/python -m pip install -q -e ".[phone,claude,live]"
 fi
 if command -v npm >/dev/null; then
